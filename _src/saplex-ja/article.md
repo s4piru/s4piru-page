@@ -1,3 +1,9 @@
+- Code (GitHub): [https://github.com/s4piru/saplex-ja](https://github.com/s4piru/saplex-ja)
+- Model weights (Hugging Face): [https://huggingface.co/s4piru/saplex-ja](https://huggingface.co/s4piru/saplex-ja)
+- Comments and corrections: [s4piru@gmail.com](mailto:s4piru@gmail.com)
+
+---
+
 <table-of-contents />
 
 ---
@@ -539,7 +545,7 @@ So it is <b>about 610–830 dollars</b> (about 770 dollars including evaluation)
 
 What stands out is that <b>the training itself is about 90 dollars</b>, and most of the cost is making the data (about 520 dollars). Looking only at the final steps, we got a result close to the paper's claim that "training takes only about 30 GPU hours", in Japanese too. The heavy part was synthesising the training data from scratch.
 
-Some things are not in this estimate: the running cost of the public demo, the time spent waiting for data with a download limit (Common Voice allows up to 7 downloads a day), and people's working time. Also, since the weights are not released, getting the same model means running these steps yourself (this needs an H200-class GPU with more than 80 GB of memory).
+Some things are not in this estimate: the running cost of the public demo, the time spent waiting for data with a download limit (Common Voice allows up to 7 downloads a day), and people's working time. The trained weights are released on Hugging Face, so if you only want to run the model you do not need to repeat these steps (running it needs an H200-class GPU with more than 80 GB of memory).
 
 ## 6.3 The limits of the public demo, and why they are needed
 
@@ -569,7 +575,7 @@ This is not a scale at which many people can try it for long. We can still keep 
 | Item | License | Notes |
 | --- | --- | --- |
 | saplex-ja code | Apache-2.0 |  |
-| saplex-ja weights | <b>Not released</b> | Whether to release them, and on what terms they can be released, is not yet decided |
+| saplex-ja weights | <b>Apache-2.0 (with a notice)</b> | Released on Hugging Face. Some of the training data has non-commercial or purpose-limited terms. Check the terms of the data in this table and use the weights at your own responsibility |
 | Qwen3-Omni-30B-A3B-Instruct (base LLM) | Apache-2.0 |  |
 | Qwen3-TTS, Qwen3-ASR, Qwen3-ForcedAligner | Apache-2.0 | Used for data synthesis, checks and evaluation |
 | Gemma 4 (31B) | Apache-2.0 | Used for the user-side text of conversations, the fdb-ja questions and checking readings |
@@ -582,7 +588,7 @@ This is not a scale at which many people can try it for long. We can still keep 
 
 There are 2 important points.
 
-- <b>We use J-CHAT and ReazonSpeech to train the ear.</b> J-CHAT does not allow commercial use. So this demo is run non-commercially. Whether to release the weights, and on what terms they can be released, will be decided after checking the terms of these datasets.
+- <b>We use J-CHAT and ReazonSpeech to train the ear.</b> J-CHAT does not allow commercial use. So this demo is run non-commercially. The weights are released on Hugging Face, but these datasets have their own terms. Check the list of training data and use the weights at your own responsibility.
 - <b>There is also data we did not use.</b> Some large speech datasets had terms of use with clauses that bind even the user's organisation. So we did not use them.
 
 The licenses of the models used for comparison are CC BY-NC 4.0 for J-Moshi-ext (used here only for non-commercial evaluation) and Apache-2.0 for Haru-4B and Haru-122B. Irodori-TTS-v5-Small, used for the fdb-ja voices, is MIT, with an additional ethical restriction that forbids imitating real people's voices (in fdb-ja we used only voices made from descriptions). For GPT-Live-1.1, we use the API under OpenAI's terms of use.
@@ -1092,7 +1098,7 @@ The paper's claim that "a frozen LLM, with only small added parts, can hold a fu
 
 On the other hand, the voice sounds like reading aloud, it misreads kanji, and it stops at backchannels. With the method of adding small parts to a frozen LLM, "when to say it" could be learned to some extent from little data. For "what to say", we draw out only part of the LLM's intelligence (on questions where the same LLM used turn-based answers 35 of 45, fast mode answers 12 and even smart mode 24). "In what voice to say it" cannot be borrowed with this method, and remained an area that needs good data.
 
-We release the code (training, data generation, evaluation, demo) and documents describing how the data was made and how it was evaluated (link). The model weights and the training data themselves are not released. We hope this helps those who follow the same path and those who find a better one. Please send comments and corrections to [s4piru@gmail.com](mailto:s4piru@gmail.com).
+We release the code (training, data generation, evaluation, demo) and documents describing how the data was made and how it was evaluated on GitHub ([https://github.com/s4piru/saplex-ja](https://github.com/s4piru/saplex-ja)). The model weights are released on Hugging Face ([https://huggingface.co/s4piru/saplex-ja](https://huggingface.co/s4piru/saplex-ja)). The training data itself is not released. We hope this helps those who follow the same path and those who find a better one.
 
 ---
 
