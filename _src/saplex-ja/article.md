@@ -1,3 +1,4 @@
+- Demo: [https://saplex-lemon.pages.dev/en/](https://saplex-lemon.pages.dev/en/)
 - Code (GitHub): [https://github.com/s4piru/saplex-ja](https://github.com/s4piru/saplex-ja)
 - Model weights (Hugging Face): [https://huggingface.co/s4piru/saplex-ja](https://huggingface.co/s4piru/saplex-ja)
 - Comments and corrections: [s4piru@gmail.com](mailto:s4piru@gmail.com)
@@ -890,7 +891,7 @@ In the first model, all user voices in the conversation data were synthetic spee
 | Data | What we used it for |
 | --- | --- |
 | J-CHAT (dialogue speech collected from YouTube and podcasts; about 76,000 hours in all, of which J-Moshi and LLM-jp-Moshi-v1 use about 60,000–69,000 hours) | Ear distillation and listening training. The user side of conversation data (2,655 dialogues from which 1 speaker's voice was extracted, 22.7 hours) |
-| Common Voice Japanese (read speech) | Listening training. User utterances in conversation data. Evaluation sets (speakers not used in training) |
+| Common Voice Japanese (read speech) | Single utterances and user utterances in conversation data. Evaluation sets (speakers not used in training) |
 | ReazonSpeech (speech from TV programmes) | Listening training. Single utterances |
 
 In the final training, half to a little over 60% of the training examples (63% in the multi-turn conversation stage, about 51% in the interruption and backchannel stages) have real speech on the user side. This is the share counted by number of items; counted by time, it is 26–37%. The user voices came to 5,404 in total.
