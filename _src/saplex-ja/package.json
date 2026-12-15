@@ -1,0 +1,13 @@
+{
+  "name": "saplex-ja-article",
+  "version": "1.0.0",
+  "description": "Source and build script for the saplex-ja article page",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "markdown-it": "^14.1.0"
+  },
+  "private": true
+}
