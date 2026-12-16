@@ -82,6 +82,8 @@ So in saplex-ja we did the following.
 
 This is not a reproduction of the paper. It is a port of the paper to Japanese and a reimplementation of the parts that are not public.
 
+Here, in a few words, is how we see it after finishing. The current design is the paper's recipe plus an ear borrowed from a study called D2 and a head inspired by a study called KAME. "When to speak" could be learned to some extent from little data, but weaknesses remain in intelligence and in the voice. Next, we plan to take D2's recipe as the base and extend it. Why we started from this paper, and the good and bad points of the current design, are in 2.4; what we want to do next is in chapter 8.
+
 ## 1.2 Overview of the parts
 
 First, we explain just 2 terms.
@@ -104,7 +106,7 @@ flowchart LR
 
 - <b>thinker</b>: the frozen LLM (Qwen3-Omni-30B-A3B-Instruct) with small trained parts added. Its job is to decide what to say and when. Every 80 milliseconds it reads 1 frame of the user's speech and the token it output just before, and outputs 1 next token. A token is either a "piece of a word" or 1 of 17 special tokens that express timing.
 - <b>Ear</b>: the part that turns the user's speech into a form the thinker can read (1 sequence of numbers per frame, called a vector).
-- <b>talker</b>: the model that turns the token sequence output by the thinker into voice codes. It starts from LLM-jp-Moshi-v1, a Japanese full-duplex model.
+- <b>talker</b>: the model that turns the token sequence output by the thinker into voice codes. It starts from LLM-jp-Moshi-v1, a Japanese full-duplex model. Another model that meets some conditions should also work as the starting point (A.9; LLM-jp-Moshi-v1 is the only one we tried).
 - <b>Mimi decoder</b>: turns the codes output by the talker back into a sound waveform.
 - <b>Head</b> (smart mode only): uses the same LLM as the thinker in its plain state, with the trained parts removed, and writes the answer to a question as a "script". The thinker receives the script and reads it aloud. Chapter 4 explains this.
 
@@ -188,6 +190,28 @@ The first model did reply, but its replies were generic answers in line with the
 - <b>Add a head.</b> For facts that the real-time thinker cannot answer, we added a path in which the same LLM writes the answer turn-based and the thinker reads it. The design of putting a slow but smart model behind a fast-speaking model and passing it the answers was inspired by another study, KAME (A.10).
 
 <b>(6) Results.</b> In the fact test, the model after the replacement was far better than the first model. On an evaluation set that we decided never to look at until the final judgement (below, the "sealed set"), correct answers on synthetic speech rose from 12.5% to 62.5%, and on real speech from 2 to 12 of 45 questions (24 in smart mode). On the other hand, the timing of starting to speak and of interruptions, as far as we can compare on the dev set, got better in some ways and worse in others (with some voices it stopped more readily when interrupted, and it started speaking more often in the middle of a long utterance by the user). Deep dive C (Evaluation) gives the details.
+
+## 2.4 Looking back: why we started from this paper, and how the current design turned out
+
+<b>Why we started from this paper.</b> It began with work. In my job, I work on building natural full-duplex spoken dialogue. That is how I came across this paper and became interested, and I decided to try it in Japanese as a personal project, separate from my job. Among the many approaches, there are 3 reasons I started from this paper.
+
+- <b>It can be tried on a small scale.</b> The LLM is frozen, and the paper reports about 30 GPU-hours for training the thinker (2.2). That is a scale one person's budget can check.
+- <b>The inference code is public.</b> With the inference code at hand, we could write the training side while checking the order of tokens and of processing against the authors' implementation (1.3).
+- <b>The design handles "when to speak" directly.</b> Speaking, staying silent, pausing and yielding to the other person are expressed with 17 tokens, so timing is easy to measure and to fix.
+
+<b>Good points of the current design.</b>
+
+- <b>The shape of conversation is learned from little data.</b> On fdb-ja, it always started speaking when its turn came (all 150 items), the median time to reply was about 0.8 seconds, and the share of interruptions where it stopped was 86–88%, the highest among the models compared (the gap to J-Moshi-ext is within a statistical tie; 3.2, 3.3).
+- <b>It is cheap.</b> Training itself is about 90 dollars, and redoing the final procedure, including making the data and evaluating, is estimated at about 770 dollars (6.2).
+- <b>The LLM is not rewritten.</b> The added parts are small, and removing them gives back the original LLM. The same weights can also be used as the head as they are (4.2).
+
+<b>Bad points of the current design.</b>
+
+- <b>Going full duplex loses much of the intelligence.</b> On the fact test with real speech, where the same LLM used turn-based answers 35 of 45 questions, fast mode answers 12. Adding the head brings it back to 24, but adds problems of its own, such as copying errors from the script and reading the script on after being interrupted (4.3).
+- <b>The voice and the readings are weak.</b> The voice is robotic and it misreads kanji. We think the main cause is that the talker is prepared separately and trained on a single synthetic voice (an estimate; 5.1, 5.2).
+- <b>Timing has weak spots too.</b> It sometimes stops speaking in reaction to an "uh-huh" in the middle of its reply (5.5), and it sometimes starts speaking while the user is hesitating (25–40% on fdb-ja; 5.6).
+
+<b>The direction from here.</b> Of the bad points, we think intelligence and the voice may improve more by rethinking the base than by adding data to the current design (for the voice, good data is still needed even if the base changes). So next we plan to take D2's recipe as the base and extend it by bringing in the good parts of this paper. What we want to do is in chapter 8, and a comparison with the numbers in the D2 paper is in A.13.
 
 ---
 
@@ -602,6 +626,17 @@ Note that we are not legal experts. What is written here is how we chose to oper
 
 # 8. What we will do next
 
+There are 2 directions: rethinking how the base is built, and fixing what can be fixed within the current design.
+
+<b>Rethinking the base: extending D2.</b> The goal is a full-duplex model that answers facts without relying on the head, has a natural voice, and still keeps its timing. D2 is reported to keep much of a turn-based LLM's intelligence when it goes full duplex, but to be weak at handling hesitations. The current design tends the other way (it handles hesitations better than D2's numbers, though it does not meet our target; A.13). So we plan to proceed in this order.
+
+- <b>First, check cheaply.</b> Listen to the Japanese of Qwen3-Omni's own talker. Also run a small trial with a larger LoRA in the current design, to see whether fast mode gets more facts right and whether turn-taking holds up.
+- <b>Implement D2's stage 2 in Japanese.</b> Rearrange turn-based Japanese dialogues onto 1 timeline and train full-duplex conversation. The pipeline that synthesises conversations and the evaluation should be usable as they are.
+- <b>Bring in the good parts of this paper.</b> Add the 17 timing tokens, data with timing attached per bunsetsu, and data for hesitations, interruptions and backchannels to D2's training. The aim is to make up for D2's weakness with hesitations.
+- <b>If the head is still needed, change how the answer is passed.</b> Try passing the answer over a dedicated stream, as KAME does. Because the answer can be replaced partway, we think this will help with reading an old script on after being interrupted.
+
+<b>Fixes within the current design.</b> Changing the base may also change the talker, so how 1–3 below are done may change.
+
 1. <b>Reduce misreadings.</b> Add data focused on numbers, counters and names, after checking their readings, and retrain the talker. Also try having the thinker write difficult words in kana.
 2. <b>Make the voice natural.</b> Rethink how the agent's voice is made. Finding natural voices we may use comes first.
 3. <b>Persona and a cute voice.</b> Decide on a character, and rewrite the voice description and the persona. This is the same work as remaking the voice, so we will do it together with 2.
@@ -777,6 +812,16 @@ The talker is a model with the same structure as Moshi. Its starting point is LL
 
 The frame is 80 milliseconds to match the audio codec Mimi (12.5 frames per second).
 
+<b>The starting point need not be LLM-jp-Moshi-v1.</b> LLM-jp-Moshi-v1 is the only one we tried, but a model that meets the following conditions should work as a talker with the same procedure.
+
+- <b>It takes text 1 frame at a time and gives out voice 1 frame at a time.</b> The thinker emits 1 token per frame, and the voice comes out 3 frames later. The model must be able to keep this correspondence in time. A model of the same type as Moshi lines up a sequence of text and a sequence of voice codes on the same frames as it generates them, so it fits as it is. Technically, though, it need not be of the Moshi type. Speech synthesis that takes text a little at a time and gives out voice a little at a time (streaming TTS) should also be usable, if it stays silent in the frames where it should and can stop at once when interrupted. Speech synthesis that receives a whole sentence before reading it aloud does not fit.
+- <b>It already speaks the target language.</b> All we added were LoRA and the conversion layer for the input. Pronunciation and readings rely on what the starting model already has.
+- <b>Its way of splitting text may differ.</b> The thinker's tokens are passed through Qwen3-Omni's embedding table (frozen) and the trained conversion layer. The starting model may use a different tokenizer. LLM-jp-Moshi-v1 also uses a different tokenizer from Qwen3-Omni.
+- <b>Its license allows using the modified weights, commercially too.</b> LLM-jp-Moshi-v1 is Apache-2.0. J-Moshi has a non-commercial license, so we did not use it as the starting point (B.7).
+- <b>It fits within 80 milliseconds on the same GPU as the thinker.</b> 1 step of the talker took 14.6 milliseconds (median).
+
+For English, the English model the paper used is a candidate (if it meets the license condition). As a completely different route, there is also the option of fine-tuning the talker that comes with the LLM. D2 takes this route, and it is also the one we want to try next (chapter 8, A.13).
+
 ## A.10 The head: making the same LLM write the answer, used a different way
 
 This is the inner mechanism of smart mode, described in 4.2.
@@ -813,6 +858,43 @@ For the release model, we chose not to fix behaviour with rules at the output st
 - The GPU is 1 H200 (nominal memory 141 GB). Usage was about 82 GB in fast mode and about 84 GB in smart mode, with a peak of about 111 GB (values shown by the monitoring tool; the same display shows the whole GPU as about 150 GB).
 - 1 GPU can serve only 1 person talking at a time.
 - It does not fit on a GPU with 80 GB of memory. We did not try making the model lighter by coarsening its numbers (quantisation) this time.
+
+## A.13 Looking back: what if conversation training had also followed D2?
+
+saplex-ja borrows from D2 only the way the ear is built; conversation training follows the original paper's recipe as it is (A.7). After finishing, we put our numbers next to those in the D2 paper. There were both points where following D2 for conversation training too (its stage 2) might have been better, and points where the current combination looks better.
+
+D2's stage 2 rearranges about 580 hours of turn-based dialogue data and about 100 hours of audio question answering data onto 1 timeline and trains full-duplex conversation. For the voice, it fine-tunes the talker that comes with the LLM. In training, it adds LoRA to both the thinker and the talker. The number that sets the size of a LoRA (its rank) is 128, which is 8 times the 16 of saplex-ja's thinker.
+
+<b>The original paper's recipe or D2's: which is better at what?</b> We put side by side the numbers that each paper reports for itself (for the original paper, the tables its authors publish). Both use the English Full-Duplex-Bench v1.0, but the way of measuring seems to differ a little: the numbers for the same Moshi differ between the 2 papers. So we added the Moshi number from each paper's own table as a yardstick. Only in the row on interruptions do the Moshi numbers of the 2 papers differ widely (0.77 and 3.40), so there we added PersonaPlex. In that row the LLM used for scoring also differs (GPT-4-turbo and GPT-4o). The rightmost column is what we learned in Japanese with saplex-ja. In Japanese we tried only the original paper's recipe; of D2's recipe we tried only the ear (stage 1).
+
+| Aspect | The original paper's recipe | D2's recipe (80-millisecond chunks) | Which is better | In Japanese (saplex-ja) |
+| --- | --- | --- | --- | --- |
+| Share of hesitations it waited through | 83.0% (Moshi: 1.5%) | 21.3% (Moshi: 0.0%) | <b>The original paper</b> | 60–75% on fdb-ja (it started speaking in 25–40%; 5.6) |
+| Backchannels | Backchannels are a stage of training, and the frequency of giving backchannels is reported (0.073 per second; Moshi: 0.001) | The paper neither describes nor evaluates backchannels | <b>The original paper</b> (D2 did not measure it) | It learned backchannels, but it stops at the user's backchannels (it kept speaking in 41–44%; 5.5) |
+| Time until it starts speaking | 0.44 seconds (Moshi: 0.27 seconds) | 0.52 seconds (Moshi: 0.62 seconds) | <b>D2</b> (an estimate, relative to Moshi) | 0.77–0.79 seconds on fdb-ja. It always started speaking when its turn came (3.2) |
+| Quality of the reply after an interruption (out of 5) | 2.68 (PersonaPlex: 4.21) | 4.56 (PersonaPlex: 4.43) | <b>D2</b> (an estimate, relative to PersonaPlex) | We did not measure the quality of the reply. The share of interruptions where it stopped was 86–88% on fdb-ja (5.4) |
+| Intelligence left after going full duplex | No number on the same yardstick (the evaluations the paper names are Full-Duplex-Bench and InteractionBench) | Overall score of 70.1 on VoiceBench (an English benchmark of how well a voice assistant answers). Qwen3-Omni, used turn-based, scores 86.8 | <b>D2</b> (an estimate, taken together with the column on the right) | With the original paper's recipe, much of the intelligence was lost. On the 45 questions of the fact test with real speech, fast mode answers 12 and smart mode 24, against 35 turn-based |
+| Voice | A separately prepared Moshi-type talker, trained on synthetic speech | The talker that comes with the LLM, fine-tuned on a single synthetic voice | Unknown | A robotic voice that misreads kanji (5.1, 5.2). We have not yet checked the Japanese voice of D2's recipe |
+| Amount of training | About 30 GPU-hours for the thinker and 2.65 hours for the talker (1 B200) | About 14 hours of elapsed time on 4 GPUs (stage 1: 1.7 hours; stage 2: 12.5 hours; about 57 GPU-hours) | About the same (the GPUs differ, so it is hard to compare) | Training itself cost about 90 dollars (6.2) |
+| LoRA added to the LLM | The thinker only; rank 16 | The thinker and the talker at rank 128; the audio encoder at rank 32 | <b>The original paper</b> (smaller) | The thinker at rank 16 (as in the original paper); the ear at rank 32, as in D2 |
+| What is public | The inference code and English weights (the license of the weights is undecided) | The paper gives only a link to a demo page | <b>The original paper</b> | saplex-ja publishes its code and weights |
+
+In short, the original paper's recipe seems better at handling hesitations and in how small its LoRA is, and D2's recipe seems better at intelligence and at replying to interruptions. Only the original paper deals with backchannels (the speed of starting to speak and the quality of the reply after an interruption are estimates). This is why we want to take D2 as the base and bring in the original paper's handling of timing (chapter 8).
+
+<b>Where D2's recipe looks better.</b>
+
+- <b>More intelligence is left.</b> D2 keeps about 80% of the turn-based overall score. saplex-ja's fast mode answers only 12 of 45 questions where the same LLM used turn-based answers 35, and we added the head to make up for that. If the speaking side itself were smart, the head might not be needed. In that case, copying errors from the script, and reading the script on after being interrupted (5.4, 5.7), would not happen either.
+- <b>The voice and the readings might change.</b> saplex-ja's biggest weaknesses (misreading kanji, a robotic voice) come, we think, from the separately prepared talker and its training data (an estimate; 5.1, 5.2). However, D2 also trains its talker on a single synthetic voice, so the same problems may remain. Also, we have not yet checked how good the Japanese of Qwen3-Omni's own talker is.
+
+<b>Where the current combination looks better.</b>
+
+- <b>Handling hesitations.</b> D2 scores 21.3% with 80-millisecond chunks, and the paper lists this as a limitation (61.6% when the chunk is lengthened to 1,040 milliseconds). saplex-ja does not meet its target either (5.6), but it seems to do better here. We have not checked why.
+- <b>Backchannels.</b> The original paper has backchannels as a stage of training. The D2 paper does not deal with backchannels. To add backchannels, we think the original paper's way is the place to start.
+- <b>Less is added to the LLM.</b> The LoRA added to the thinker has one eighth of D2's rank. The talker is a separate part, so the voice alone can be remade.
+
+<b>A caveat on the comparison.</b> D2's numbers are from English benchmarks (VoiceBench, Full-Duplex-Bench). saplex-ja's numbers are from our own Japanese evaluation and fdb-ja. The language, the questions and the scoring all differ, so putting them in 1 table does not tell us the size of the differences. It is a guide to the direction only.
+
+<b>If we try it next.</b> We plan to take D2's stage 2 training as the base and extend it by bringing in the original paper's timing tokens, our bunsetsu-level data, and data for hesitations, interruptions and backchannels (chapter 8). Before that, 2 things can be checked cheaply: listening to the Japanese of Qwen3-Omni's own talker, and a small trial with a larger LoRA (about 25–35 dollars per run, an estimate) to see whether fast mode gets more facts right and whether turn-taking holds up.
 
 ---
 
@@ -1098,6 +1180,8 @@ These were measured on a temporary test server by playing synthetic speech. We h
 The paper's claim that "a frozen LLM, with only small added parts, can hold a full-duplex spoken dialogue" also held in Japanese, with the change of replacing the ear. The shape of a conversation, almost always speaking when its turn comes and stopping in most cases when interrupted, was learned from conversation data in which the agent side is entirely synthetic and half to a little over 60% of the user side (counted by number of items) is real speech. We estimate the cost of redoing only the final steps at about 770 dollars including data making and evaluation, of which the training itself is about 90 dollars (actual development, including trial and error, cost about 1,900 dollars). Among Japanese models with public weights, it was level with Haru-122B (preview) on correct answers to single questions, but falls short of Haru-122B on questions asked in a row.
 
 On the other hand, the voice sounds like reading aloud, it misreads kanji, and it stops at backchannels. With the method of adding small parts to a frozen LLM, "when to say it" could be learned to some extent from little data. For "what to say", we draw out only part of the LLM's intelligence (on questions where the same LLM used turn-based answers 35 of 45, fast mode answers 12 and even smart mode 24). "In what voice to say it" cannot be borrowed with this method, and remained an area that needs good data.
+
+Next, we plan to take as the base D2's recipe, which rebuilds a turn-based LLM into a full-duplex one, and extend it by bringing in this paper's handling of timing (chapter 8).
 
 We release the code (training, data generation, evaluation, demo) and documents describing how the data was made and how it was evaluated on GitHub ([https://github.com/s4piru/saplex-ja](https://github.com/s4piru/saplex-ja)). The model weights are released on Hugging Face ([https://huggingface.co/s4piru/saplex-ja](https://huggingface.co/s4piru/saplex-ja)). The training data itself is not released. We hope this helps those who follow the same path and those who find a better one.
 
